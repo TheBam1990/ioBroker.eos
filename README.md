@@ -188,21 +188,38 @@ eos.0.resources.*
 
 ### Measurements
 
-Measurement mappings subscribe to ioBroker states and send numeric values to EOS.
-Each row needs:
+Measurement mappings send numeric ioBroker states to EOS. Each row needs:
 
 | Field | Description |
 | --- | --- |
-| `ioBroker state` | Source state to subscribe to. |
-| `EOS measurement key` | EOS measurement key to update. |
+| `ioBroker state` | Source state, for example the state of charge of the battery. |
+| `EOS measurement key` | EOS measurement key to update, for example `battery1-soc-factor`. |
 
-The adapter writes changes via:
+EOS defines the keys, the adapter cannot add new ones. `eos.0.measurements.keys` lists all keys EOS knows:
+
+- Batteries and electric vehicles get their keys from the device ID, for example `<device ID>-soc-factor`.
+- Meters are configured in EOS, for example under `measurement.load_emr_keys`.
+
+The adapter sends all values in one request, at the start and then every 2 minutes:
 
 ```text
-PUT /v1/measurement/value
+PUT /v1/measurement/data
 ```
 
-Non-numeric values are ignored and logged.
+EOS expects certain units. The adapter converts the value if the ioBroker state has one of these units:
+
+| EOS measurement key | EOS expects | Converted units |
+| --- | --- | --- |
+| `*-soc-factor` | 0 to 1 | `%` |
+| `*-w`, `*_w` | W | `kW`, `MW` |
+| Energy meters | kWh | `Wh`, `MWh` |
+
+Things to know:
+
+- By default, EOS plans with an empty battery if the state of charge is older than 5 minutes. The adapter therefore repeats an unchanged value, unless the adapter that wrote it is stopped or not connected.
+- An unchanged meter reading is only repeated after 2.5 hours, because by default EOS discards the energy of gaps longer than 3 hours.
+- Empty, invalid and non-numeric values are not sent. The reason is logged once and shown in `info.lastError`.
+- EOS keeps all measurements and by default rewrites the whole file every few seconds. Set `database.provider` in EOS to `SQLite`, especially if EOS runs on an SD card.
 
 ### Custom EOS API Requests
 
@@ -327,15 +344,19 @@ Then start the adapter again.
 
 ## Changelog
 
+### **WORK IN PROGRESS**
+- (Schimi1983) Send mapped states to EOS regardless of their ack flag (#34).
+- (Schimi1983) Send measurements every 2 minutes in one request instead of on every change, so EOS does not discard an unchanged state of charge.
+- (Schimi1983) Convert %, kW, MW, Wh and MWh to the units EOS expects. If EOS already stores meter readings in Wh, delete them once after the update with `DELETE /v1/measurement/range?key=<key>`.
+- (Schimi1983) Do not send empty or invalid values and log unknown measurement keys.
+- (Schimi1983) Do not stop the adapter when a measurement, command or custom API request fails.
+- (ioBroker-Bot) Adapter requires admin >= 7.8.23 now.
+
 ### 0.1.15 (2026-09-11)
 
 - Prevent repeated warning-log flooding when EOS is unavailable.
 - Add exponential polling backoff up to 15 minutes and reset it after recovery.
 - Include nested connection-error causes and the next retry delay in diagnostics.
-
-
-### **WORK IN PROGRESS**
-- (ioBroker-Bot) Adapter requires admin >= 7.8.23 now.
 
 ### 0.1.14
 

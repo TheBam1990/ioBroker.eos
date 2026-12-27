@@ -403,6 +403,10 @@
             "en": "Send ioBroker states to EOS measurements",
             "de": "ioBroker-Datenpunkte an EOS Measurements senden"
           },
+          "help": {
+            "en": "Sent every 2 minutes. EOS defines the keys, see the state measurements.keys. The units %, kW, MW, Wh and MWh are converted to the unit EOS expects.",
+            "de": "Wird alle 2 Minuten gesendet. Die Keys legt EOS fest, siehe Datenpunkt measurements.keys. Die Einheiten %, kW, MW, Wh und MWh werden in die von EOS erwartete Einheit umgerechnet."
+          },
           "xs": 12,
           "sm": 12,
           "items": [

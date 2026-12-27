@@ -122,6 +122,18 @@ Wenn die Antwort JSON ist, schreibt der Adapter zusaetzlich einfache Werte autom
 
 Damit koennen zusaetzliche Datenpunkte und Funktionen genutzt werden, solange EOS sie ueber die lokale HTTP-API bereitstellt.
 
+## Messwerte an EOS senden
+
+In der Registerkarte `Measurements` werden ioBroker-Datenpunkte den Messwerten (Keys) von EOS zugeordnet, zum Beispiel der Ladestand der Batterie dem Key `battery1-soc-factor`.
+
+- Die Keys legt EOS fest, der Adapter kann keine neuen anlegen. Alle bekannten Keys stehen in `eos.0.measurements.keys`. Batterien und Fahrzeuge bekommen sie aus der Geraete-ID (`<Geraete-ID>-soc-factor`), Zaehler werden in EOS eingetragen, zum Beispiel unter `measurement.load_emr_keys`.
+- Der Adapter sendet alle Werte beim Start und danach alle 2 Minuten in einer Abfrage.
+- EOS erwartet den Ladestand als Wert von 0 bis 1, Leistungen in W und Zaehlerstaende in kWh. Datenpunkte mit der Einheit `%`, `kW`, `MW`, `Wh` oder `MWh` rechnet der Adapter um.
+- Ist der Ladestand aelter als 5 Minuten, plant EOS in der Standardeinstellung mit leerer Batterie. Der Adapter wiederholt deshalb auch einen unveraenderten Wert, ausser der Adapter, der ihn geschrieben hat, ist gestoppt oder nicht verbunden.
+- Ein unveraenderter Zaehlerstand wird erst nach 2,5 Stunden wiederholt, weil EOS in der Standardeinstellung die Energie aus Luecken ueber 3 Stunden verwirft.
+- Leere, ungueltige und nicht numerische Werte werden nicht gesendet. Der Grund steht einmal im Log und in `info.lastError`.
+- EOS behaelt alle Messwerte und schreibt in der Standardeinstellung alle paar Sekunden die ganze Datei neu. Besonders auf einer SD-Karte in EOS `database.provider` auf `SQLite` stellen.
+
 ## Schnellstart
 
 1. Adapter in ioBroker installieren.

@@ -7,6 +7,7 @@ const path = require("node:path");
 const nodeProcess = require("node:process");
 const { promisify } = require("node:util");
 const utils = require("@iobroker/adapter-core");
+const { MeasurementSender, SEND_INTERVAL_MS } = require("./lib/measurements");
 
 const execFileAsync = promisify(execFile);
 
@@ -22,10 +23,11 @@ class EosAdapter extends utils.Adapter {
         this.pollInProgress = false;
         this.sourceProcess = null;
         this.installProcess = null;
-        this.subscribedMeasurementMappings = [];
+        this.measurementSender = null;
+        this.measurementTimer = null;
 
         this.on("ready", () => this.onReady());
-        this.on("stateChange", (id, state) => this.onStateChange(id, state));
+        this.on("stateChange", (id, state) => this.handleStateChange(id, state));
         this.on("unload", callback => this.onUnload(callback));
     }
 
@@ -79,7 +81,7 @@ class EosAdapter extends utils.Adapter {
             this.log.error(`Managed EOS setup failed: ${error.message}`);
             if (this.cfg.installMode === "managed-docker") return;
         }
-        await this.subscribeMeasurementMappings();
+        await this.startMeasurements();
         const success = await this.pollOnce();
         this.scheduleNextPoll(success);
     }
@@ -89,6 +91,10 @@ class EosAdapter extends utils.Adapter {
             if (this.pollTimer) {
                 this.clearTimeout(this.pollTimer);
                 this.pollTimer = null;
+            }
+            if (this.measurementTimer) {
+                this.clearTimeout(this.measurementTimer);
+                this.measurementTimer = null;
             }
             if (this.sourceProcess && !this.sourceProcess.killed) {
                 this.sourceProcess.kill("SIGTERM");
@@ -188,6 +194,7 @@ class EosAdapter extends utils.Adapter {
                     await this.pollOptional(() => this.executeCustomApiRequest(row), warnings);
                 }
             }
+            for (const [mapping, problem] of this.measurementSender?.problems ?? []) warnings.push(`${mapping}: ${problem}`);
             await this.setStateAsync("info.connection", true, true);
             await this.setStateAsync("info.lastError", warnings.join(" | "), true);
             await this.setStateAsync("info.lastUpdate", new Date().toISOString(), true);
@@ -681,6 +688,16 @@ class EosAdapter extends utils.Adapter {
         await this.requestJson("POST", "/v1/prediction/update");
     }
 
+    async handleStateChange(id, state) {
+        try {
+            await this.onStateChange(id, state);
+        } catch (error) {
+            const reason = this.formatError(error);
+            this.log.error(`${id} failed: ${reason}`);
+            await this.setStateAsync("info.lastError", reason, true);
+        }
+    }
+
     async onStateChange(id, state) {
         if (!state || state.ack || !this.cfg.enabled) return;
 
@@ -739,41 +756,27 @@ class EosAdapter extends utils.Adapter {
                 return;
             }
         }
-
-        for (const mapping of this.subscribedMeasurementMappings) {
-            if (id === mapping.source) {
-                await this.writeMeasurementValue(mapping, state.val);
-            }
-        }
     }
 
-    async subscribeMeasurementMappings() {
-        this.subscribedMeasurementMappings = [];
-        for (const row of this.cfg.measurementMappings) {
-            if (!row || row.enabled === false || row.enabled === "false") continue;
-            const source = String(row.source || "").trim();
-            const key = String(row.key || "").trim();
-            if (!source || !key) continue;
-            const mapping = { source, key };
-            this.subscribedMeasurementMappings.push(mapping);
-            await this.subscribeForeignStatesAsync(source);
-            this.log.info(`EOS measurement mapping active: ${source} -> ${key}`);
-        }
+    async startMeasurements() {
+        const mappings = this.cfg.measurementMappings
+            .filter(row => this.rowEnabled(row))
+            .map(row => ({ source: String(row.source || "").trim(), key: String(row.key || "").trim() }))
+            .filter(({ source, key }) => source && key);
+        if (!mappings.length) return;
+        for (const { source, key } of mappings) this.log.info(`EOS measurement mapping active: ${source} -> ${key}`);
+        this.measurementSender = new MeasurementSender(this, (method, path, body) => this.requestJson(method, path, body), mappings);
+        await this.sendMeasurements();
     }
 
-    async writeMeasurementValue(mapping, value) {
-        const numericValue = Number(value);
-        if (!Number.isFinite(numericValue)) {
-            this.log.warn(`Cannot send non-numeric value from ${mapping.source} to EOS measurement ${mapping.key}`);
-            return;
+    async sendMeasurements() {
+        try {
+            await this.measurementSender.send();
+            this.measurementSender.report("Measurements");
+        } catch (error) {
+            this.measurementSender.report("Measurements", this.formatError(error));
         }
-        const query = new URLSearchParams({
-            datetime: new Date().toISOString(),
-            key: mapping.key,
-            value: String(numericValue),
-        });
-        await this.requestJson("PUT", `/v1/measurement/value?${query.toString()}`);
-        this.log.debug(`Sent EOS measurement ${mapping.key}=${numericValue}`);
+        this.measurementTimer = this.setTimeout(() => this.sendMeasurements(), SEND_INTERVAL_MS);
     }
 
     async ensureCustomApiObjects(row) {
