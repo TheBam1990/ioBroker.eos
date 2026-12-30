@@ -72,6 +72,15 @@ describe("MeasurementSender", () => {
         assert.deepEqual(sent, [{ "bat1-soc-factor": [0.85], load0_emr: [1234.5] }]);
     });
 
+    it("skips a meter with an incompatible unit and sends the other mappings", async () => {
+        const { sender, sent, set, log } = setup([SOC, METER]);
+        set(SOC.source, 85, { unit: "%" });
+        set(METER.source, 1234, { unit: "m³" });
+        await sender.send();
+        assert.deepEqual(sent, [{ "bat1-soc-factor": [0.85] }]);
+        assert.ok(log.some(line => line.includes("unit m³ cannot be converted to kWh")));
+    });
+
     it("repeats an unchanged state of charge, but not a meter reading", async () => {
         const { sender, sent, set } = setup([SOC, METER]);
         set(SOC.source, 0.1, { ageMs: 60 * MINUTE });

@@ -129,6 +129,8 @@ In der Registerkarte `Measurements` werden ioBroker-Datenpunkte den Messwerten (
 - Die Keys legt EOS fest, der Adapter kann keine neuen anlegen. Alle bekannten Keys stehen in `eos.0.measurements.keys`. Batterien und Fahrzeuge bekommen sie aus der Geraete-ID (`<Geraete-ID>-soc-factor`), Zaehler werden in EOS eingetragen, zum Beispiel unter `measurement.load_emr_keys`.
 - Der Adapter sendet alle Werte beim Start und danach alle 2 Minuten in einer Abfrage.
 - EOS erwartet den Ladestand als Wert von 0 bis 1, Leistungen in W und Zaehlerstaende in kWh. Datenpunkte mit der Einheit `%`, `kW`, `MW`, `Wh` oder `MWh` rechnet der Adapter um.
+- Bei einer inkompatiblen Einheit protokolliert der Adapter eine Warnung und überspringt den Wert.
+- Wenn EOS bereits Zählerstände in der falschen Einheit enthält, sichere die betroffene Messreihe und ermittle den betroffenen Zeitraum vor einer Korrektur. Der Adapter rechnet neu übermittelte Werte um.
 - Ist der Ladestand aelter als 5 Minuten, plant EOS in der Standardeinstellung mit leerer Batterie. Der Adapter wiederholt deshalb auch einen unveraenderten Wert, ausser der Adapter, der ihn geschrieben hat, ist gestoppt oder nicht verbunden.
 - Ein unveraenderter Zaehlerstand wird erst nach 2,5 Stunden wiederholt, weil EOS in der Standardeinstellung die Energie aus Luecken ueber 3 Stunden verwirft.
 - Leere, ungueltige und nicht numerische Werte werden nicht gesendet. Der Grund steht einmal im Log und in `info.lastError`.

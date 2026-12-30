@@ -217,6 +217,8 @@ EOS expects certain units. The adapter converts the value if the ioBroker state 
 Things to know:
 
 - By default, EOS plans with an empty battery if the state of charge is older than 5 minutes. The adapter therefore repeats an unchanged value, unless the adapter that wrote it is stopped or not connected.
+- If a mapped state has an incompatible unit, the adapter logs a warning and skips that value.
+- If EOS already contains readings in the wrong unit, back up the affected series and identify the affected time range before correcting it. The adapter only converts new readings.
 - An unchanged meter reading is only repeated after 2.5 hours, because by default EOS discards the energy of gaps longer than 3 hours.
 - Empty, invalid and non-numeric values are not sent. The reason is logged once and shown in `info.lastError`.
 - EOS keeps all measurements and by default rewrites the whole file every few seconds. Set `database.provider` in EOS to `SQLite`, especially if EOS runs on an SD card.
@@ -347,7 +349,7 @@ Then start the adapter again.
 ### **WORK IN PROGRESS**
 - (Schimi1983) Send mapped states to EOS regardless of their ack flag (#34).
 - (Schimi1983) Send measurements every 2 minutes in one request instead of on every change, so EOS does not discard an unchanged state of charge.
-- (Schimi1983) Convert %, kW, MW, Wh and MWh to the units EOS expects. If EOS already stores meter readings in Wh, delete them once after the update with `DELETE /v1/measurement/range?key=<key>`.
+- (Schimi1983) Convert %, kW, MW, Wh and MWh to the units EOS expects. Skip mappings with incompatible units and log a warning.
 - (Schimi1983) Do not send empty or invalid values and log unknown measurement keys.
 - (Schimi1983) Do not stop the adapter when a measurement, command or custom API request fails.
 - (ioBroker-Bot) Adapter requires admin >= 7.8.23 now.
