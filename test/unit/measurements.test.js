@@ -56,6 +56,7 @@ describe("units", () => {
         assert.equal(convertUnit(12345678, "Wh", "kWh"), 12345.678);
         assert.equal(convertUnit(1.5, "MWh", "kWh"), 1500);
         assert.equal(convertUnit(1.5, "kW", "W"), 1500);
+        assert.equal(convertUnit(21.5, "°C", "degC"), 21.5);
         assert.equal(convertUnit(3, "kWh", "kWh"), 3);
         assert.equal(convertUnit(3, undefined, "kWh"), 3);
         assert.equal(convertUnit(3, "°C", undefined), 3);

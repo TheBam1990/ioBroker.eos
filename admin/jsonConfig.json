@@ -130,8 +130,8 @@
             "de": "Python-Befehl"
           },
           "help": {
-            "en": "Used for managed source installation. Python 3.11 or newer is required by EOS.",
-            "de": "Wird fuer die verwaltete Source-Installation genutzt. EOS benoetigt Python 3.11 oder neuer."
+            "en": "Used for managed source installation. EOS 0.5.0 and newer need Python 3.13.5 or newer.",
+            "de": "Wird fuer die verwaltete Source-Installation genutzt. EOS benoetigt ab Version 0.5.0 mindestens Python 3.13.5."
           },
           "xs": 12,
           "sm": 6,

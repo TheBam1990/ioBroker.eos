@@ -36,11 +36,13 @@ Systeme mit nur etwa 1 GB RAM koennen waehrend der ersten Installation sehr lang
 Der ioBroker Host braucht:
 
 - `git`
-- `python3`
+- `python3` in der Version, die EOS braucht. Ab EOS 0.5.0 ist das Python 3.13.5, enthalten in Debian 13 und im offiziellen ioBroker-Docker-Image ab v12.
 - Netzwerkzugriff auf GitHub und PyPI
 - genug freien Speicherplatz
 
 Falls `python3 -m pip` fehlt, versucht der Adapter pip automatisch zu bootstrappen. Fehlende Systempakete wie `git` oder `python3` kann der Adapter nicht selbst installieren, weil dafuer betriebssystemspezifische Root-Paketverwaltung erforderlich waere.
+
+Ist Python zu alt, steht das im Log und in `info.lastError`. Ein bereits installiertes EOS bleibt dann unveraendert und laeuft weiter. Nach einem Python-Update einmal `commands.install` druecken.
 
 Standardverzeichnis:
 
@@ -131,7 +133,7 @@ In der Registerkarte `Measurements` werden ioBroker-Datenpunkte den Messwerten (
 - EOS erwartet den Ladestand als Wert von 0 bis 1, Leistungen in W und Zaehlerstaende in kWh. Datenpunkte mit der Einheit `%`, `kW`, `MW`, `Wh` oder `MWh` rechnet der Adapter um.
 - Bei einer inkompatiblen Einheit protokolliert der Adapter eine Warnung und überspringt den Wert.
 - Wenn EOS bereits Zählerstände in der falschen Einheit enthält, sichere die betroffene Messreihe und ermittle den betroffenen Zeitraum vor einer Korrektur. Der Adapter rechnet neu übermittelte Werte um.
-- Ist der Ladestand aelter als 5 Minuten, plant EOS in der Standardeinstellung mit leerer Batterie. Der Adapter wiederholt deshalb auch einen unveraenderten Wert, ausser der Adapter, der ihn geschrieben hat, ist gestoppt oder nicht verbunden.
+- Ist der Ladestand aelter als 15 Minuten (vor EOS 0.5.0: 5 Minuten), plant EOS in der Standardeinstellung mit leerer Batterie. Der Adapter wiederholt deshalb auch einen unveraenderten Wert, ausser der Adapter, der ihn geschrieben hat, ist gestoppt oder nicht verbunden.
 - Ein unveraenderter Zaehlerstand wird erst nach 2,5 Stunden wiederholt, weil EOS in der Standardeinstellung die Energie aus Luecken ueber 3 Stunden verwirft.
 - Leere, ungueltige und nicht numerische Werte werden nicht gesendet. Der Grund steht einmal im Log und in `info.lastError`.
 - EOS behaelt alle Messwerte und schreibt in der Standardeinstellung alle paar Sekunden die ganze Datei neu. Besonders auf einer SD-Karte in EOS `database.provider` auf `SQLite` stellen.

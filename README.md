@@ -47,12 +47,14 @@ Very small hosts with about 1 GB RAM can install slowly, swap heavily or become 
 The ioBroker host needs:
 
 - `git`
-- `python3`
+- `python3` in the version EOS needs. EOS 0.5.0 and newer need Python 3.13.5, which is part of Debian 13 and of the official ioBroker Docker image since v12.
 - network access to GitHub and PyPI
 - enough disk space for EOS and Python dependencies
 
 The adapter can bootstrap `pip` when `python3 -m pip` is missing.
 It cannot install missing system packages such as `git` or `python3` because that would require distribution-specific root package management.
+
+If Python is too old, the adapter reports it in the log and in `info.lastError`. An EOS version that is already installed is not changed and keeps running. After an update of Python, press `commands.install` once.
 
 The adapter stores EOS data here by default:
 
@@ -213,10 +215,11 @@ EOS expects certain units. The adapter converts the value if the ioBroker state 
 | `*-soc-factor` | 0 to 1 | `%` |
 | `*-w`, `*_w` | W | `kW`, `MW` |
 | Energy meters | kWh | `Wh`, `MWh` |
+| Channels in `measurement.channels` | the unit of the channel | `W`, `kW`, `MW`, `Wh`, `kWh`, `MWh`, `°C` |
 
 Things to know:
 
-- By default, EOS plans with an empty battery if the state of charge is older than 5 minutes. The adapter therefore repeats an unchanged value, unless the adapter that wrote it is stopped or not connected.
+- By default, EOS plans with an empty battery if the state of charge is older than 15 minutes, before EOS 0.5.0 older than 5 minutes. The adapter therefore repeats an unchanged value, unless the adapter that wrote it is stopped or not connected.
 - If a mapped state has an incompatible unit, the adapter logs a warning and skips that value.
 - If EOS already contains readings in the wrong unit, back up the affected series and identify the affected time range before correcting it. The adapter only converts new readings.
 - An unchanged meter reading is only repeated after 2.5 hours, because by default EOS discards the energy of gaps longer than 3 hours.
@@ -352,6 +355,8 @@ Then start the adapter again.
 - (Schimi1983) Convert %, kW, MW, Wh and MWh to the units EOS expects. Skip mappings with incompatible units and log a warning.
 - (Schimi1983) Do not send empty or invalid values and log unknown measurement keys.
 - (Schimi1983) Do not stop the adapter when a measurement, command or custom API request fails.
+- (Schimi1983) Check the Python version before EOS is installed or updated. EOS 0.5.0 and newer need Python 3.13.5.
+- (Schimi1983) Repeat an installation of the EOS Python packages that failed halfway at the next start.
 - (ioBroker-Bot) Adapter requires admin >= 7.8.23 now.
 
 ### 0.1.15 (2026-09-11)

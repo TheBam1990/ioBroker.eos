@@ -8,6 +8,7 @@ const nodeProcess = require("node:process");
 const { promisify } = require("node:util");
 const utils = require("@iobroker/adapter-core");
 const { MeasurementSender, SEND_INTERVAL_MS } = require("./lib/measurements");
+const { isOlder, requiredPython } = require("./lib/pythonVersion");
 
 const execFileAsync = promisify(execFile);
 
@@ -400,14 +401,18 @@ class EosAdapter extends utils.Adapter {
         const cfg = this.cfg;
         await this.setStateAsync("managed.lastAction", `Preparing source directory ${cfg.sourceDirectory}`, true);
         await fs.mkdir(path.dirname(cfg.sourceDirectory), { recursive: true });
+        const git = (...args) => this.runCommand("git", ["-C", cfg.sourceDirectory, ...args], 10 * 60 * 1000);
 
         if (!(await this.fileExists(path.join(cfg.sourceDirectory, "pyproject.toml")))) {
             await this.setStateAsync("managed.lastAction", `Cloning ${cfg.sourceRepo}`, true);
             await this.runCommand("git", ["clone", "--depth", "1", cfg.sourceRepo, cfg.sourceDirectory], 10 * 60 * 1000);
         } else {
             await this.setStateAsync("managed.lastAction", "Updating EOS source", true);
-            await this.runCommand("git", ["-C", cfg.sourceDirectory, "pull", "--ff-only"], 10 * 60 * 1000);
+            await git("fetch");
         }
+        // Checked before the files change, so an installed EOS keeps working with an older Python
+        await this.checkPythonVersion(cfg, (await git("show", "@{upstream}:pyproject.toml")).stdout);
+        await git("merge", "--ff-only", "@{upstream}");
 
         const versionFile = path.join(cfg.sourceDirectory, "version.txt");
         if (!(await this.fileExists(versionFile))) await fs.writeFile(versionFile, "0.0.0\n");
@@ -419,6 +424,9 @@ class EosAdapter extends utils.Adapter {
         await fs.writeFile(path.join(cfg.sourceDirectory, ".iobroker-requirements.txt"), `${requirements.join("\n")}\n`);
 
         await this.setStateAsync("managed.lastAction", "Installing EOS Python dependencies", true);
+        // Without the marker, the next start repeats an installation that failed halfway
+        const marker = path.join(cfg.sourceDirectory, ".iobroker-eos-installed");
+        await fs.rm(marker, { force: true });
         await fs.rm(path.join(cfg.sourceDirectory, ".iobroker-deps"), { recursive: true, force: true });
         await this.runStreamingCommand(cfg.pythonCommand, [
             "-m",
@@ -435,8 +443,18 @@ class EosAdapter extends utils.Adapter {
             "-r",
             ".iobroker-requirements.txt",
         ], 30 * 60 * 1000, cfg.sourceDirectory, "pip install");
-        await fs.writeFile(path.join(cfg.sourceDirectory, ".iobroker-eos-installed"), new Date().toISOString());
+        await fs.writeFile(marker, new Date().toISOString());
         await this.setStateAsync("managed.lastAction", "Installed from source", true);
+    }
+
+    async checkPythonVersion(cfg, pyproject) {
+        const required = requiredPython(pyproject);
+        if (!required) return;
+        const { stdout } = await this.runCommand(cfg.pythonCommand, ["-c", "import platform; print(platform.python_version())"], 30000);
+        const version = stdout.trim();
+        if (isOlder(version, required)) {
+            throw new Error(`EOS needs Python ${required} or newer, but "${cfg.pythonCommand}" is Python ${version}. Install a newer Python and enter it as Python command, or use an external EOS server`);
+        }
     }
 
     async ensurePythonPip(cfg) {
