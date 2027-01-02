@@ -398,4 +398,4 @@ See the [MIT license](LICENSE).
 
 MIT
 
-Copyright (c) 2026 TheBam1990
+Copyright (c) 2026-2027 TheBam1990
